@@ -1,1 +1,29 @@
-<h1>Hello</h1>
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pomodoro</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-mode="work">
+  <main class="app">
+    <h1 class="app__title">Pomodoro</h1>
+
+    <div class="modes" role="group" aria-label="Режим таймера">
+      <button class="modes__btn" data-mode="work" aria-pressed="true">Работа</button>
+      <button class="modes__btn" data-mode="short" aria-pressed="false">Короткий перерыв</button>
+      <button class="modes__btn" data-mode="long" aria-pressed="false">Длинный перерыв</button>
+    </div>
+
+    <div class="timer" id="timer" role="timer" aria-live="off">25:00</div>
+
+    <div class="controls">
+      <button class="btn btn--main" id="startBtn">Старт</button>
+      <button class="btn" id="resetBtn">Сброс</button>
+    </div>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
