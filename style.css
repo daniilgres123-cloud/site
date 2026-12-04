@@ -96,6 +96,13 @@ button:focus-visible {
   outline-offset: 3px;
 }
 
+.counter {
+  margin: 0 0 1.5rem;
+  font-size: 1rem;
+  opacity: 0.85;
+  font-variant-numeric: tabular-nums;
+}
+
 @media (prefers-reduced-motion: reduce) {
   body { transition: none; }
 }

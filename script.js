@@ -1,8 +1,10 @@
 "use strict";
 
 const DURATIONS_MIN = { work: 25, short: 5, long: 15 };
+const POMODOROS_BEFORE_LONG = 4;
 
 const timerEl = document.getElementById("timer");
+const counterEl = document.getElementById("counter");
 const startBtn = document.getElementById("startBtn");
 const resetBtn = document.getElementById("resetBtn");
 const modeBtns = document.querySelectorAll(".modes__btn");
@@ -11,6 +13,7 @@ let mode = "work";
 let remainingMs = DURATIONS_MIN[mode] * 60 * 1000;
 let endTime = 0;
 let intervalId = null;
+let completedInCycle = 0;
 
 function formatTime(ms) {
   const totalSec = Math.max(0, Math.ceil(ms / 1000));
@@ -26,8 +29,25 @@ function isRunning() {
 function render() {
   const text = formatTime(remainingMs);
   timerEl.textContent = text;
+  counterEl.textContent = `Помидоры: ${completedInCycle} / ${POMODOROS_BEFORE_LONG}`;
   startBtn.textContent = isRunning() ? "Пауза" : "Старт";
   document.title = isRunning() ? `${text} — Pomodoro` : "Pomodoro";
+}
+
+function finish() {
+  let nextMode;
+
+  if (mode === "work") {
+    completedInCycle++;
+    nextMode = completedInCycle >= POMODOROS_BEFORE_LONG ? "long" : "short";
+  } else {
+    if (mode === "long") {
+      completedInCycle = 0;
+    }
+    nextMode = "work";
+  }
+
+  setMode(nextMode);
 }
 
 function tick() {
@@ -35,6 +55,9 @@ function tick() {
   if (remainingMs <= 0) {
     remainingMs = 0;
     stop();
+    render();
+    finish();
+    return;
   }
   render();
 }
