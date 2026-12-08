@@ -23,6 +23,32 @@
       <button class="btn btn--main" id="startBtn">Старт</button>
       <button class="btn" id="resetBtn">Сброс</button>
     </div>
+
+    <details class="settings">
+      <summary>Настройки</summary>
+
+      <div class="settings__grid">
+        <label class="settings__field">
+          <span>Работа, мин</span>
+          <input type="number" id="setWork" inputmode="numeric">
+        </label>
+        <label class="settings__field">
+          <span>Короткий перерыв, мин</span>
+          <input type="number" id="setShort" inputmode="numeric">
+        </label>
+        <label class="settings__field">
+          <span>Длинный перерыв, мин</span>
+          <input type="number" id="setLong" inputmode="numeric">
+        </label>
+        <label class="settings__field">
+          <span>Помидоров до длинного перерыва</span>
+          <input type="number" id="setCycles" inputmode="numeric">
+        </label>
+      </div>
+
+      <button class="btn" id="saveSettingsBtn">Сохранить</button>
+      <p class="settings__msg" id="settingsMsg" role="status"></p>
+    </details>
   </main>
 
   <script src="script.js"></script>
