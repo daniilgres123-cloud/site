@@ -16,6 +16,11 @@
       <button class="modes__btn" data-mode="long" aria-pressed="false">Длинный перерыв</button>
     </div>
 
+    <label class="task">
+      <span class="task__label">Над чем работаешь</span>
+      <input type="text" id="taskInput" maxlength="60" autocomplete="off" placeholder="Например, курсовая">
+    </label>
+
     <div class="timer" id="timer" role="timer" aria-live="off">25:00</div>
     <p class="counter" id="counter">Помидоры: 0 / 4</p>
 
@@ -24,7 +29,9 @@
       <button class="btn" id="resetBtn">Сброс</button>
     </div>
 
-    <details class="settings">
+    <p class="result" id="result" role="status"></p>
+
+    <details class="settings" id="settingsBox">
       <summary>Настройки</summary>
 
       <div class="settings__grid">

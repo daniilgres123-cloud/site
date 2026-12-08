@@ -9,11 +9,17 @@ const LIMITS = {
   cycles: { min: 1, max: 10, label: "Помидоры до длинного перерыва" },
 };
 
+const SETTINGS_KEY = "pomodoro:settings";
+const SESSIONS_KEY = "pomodoro:sessions";
+
 const timerEl = document.getElementById("timer");
 const counterEl = document.getElementById("counter");
 const startBtn = document.getElementById("startBtn");
 const resetBtn = document.getElementById("resetBtn");
 const modeBtns = document.querySelectorAll(".modes__btn");
+const taskInput = document.getElementById("taskInput");
+const resultEl = document.getElementById("result");
+const settingsBox = document.getElementById("settingsBox");
 const saveSettingsBtn = document.getElementById("saveSettingsBtn");
 const settingsMsg = document.getElementById("settingsMsg");
 
@@ -24,13 +30,123 @@ const settingsInputs = {
   cycles: document.getElementById("setCycles"),
 };
 
-let settings = { ...DEFAULT_SETTINGS };
+function readJSON(key) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (raw === null) return { ok: true, found: false, data: null };
+    return { ok: true, found: true, data: JSON.parse(raw) };
+  } catch (err) {
+    console.warn(`Не удалось прочитать ${key}:`, err);
+    return { ok: false, found: false, data: null };
+  }
+}
+
+function writeJSON(key, data) {
+  try {
+    localStorage.setItem(key, JSON.stringify(data));
+    return true;
+  } catch (err) {
+    console.warn(`Не удалось сохранить ${key}:`, err);
+    return false;
+  }
+}
+
+function validateSettings(raw) {
+  const values = {};
+  const errors = [];
+  const invalidKeys = [];
+
+  for (const key of Object.keys(LIMITS)) {
+    const { min, max, label } = LIMITS[key];
+    const text = String(raw[key]).trim();
+
+    if (text === "") {
+      errors.push(`${label}: поле пустое или введено не число`);
+      invalidKeys.push(key);
+      continue;
+    }
+
+    const num = Number(text);
+
+    if (!Number.isInteger(num)) {
+      errors.push(`${label}: введи целое число`);
+      invalidKeys.push(key);
+      continue;
+    }
+
+    if (num < min || num > max) {
+      errors.push(`${label}: число от ${min} до ${max}`);
+      invalidKeys.push(key);
+      continue;
+    }
+
+    values[key] = num;
+  }
+
+  return { values, errors, invalidKeys };
+}
+
+function loadSettings() {
+  const defaults = { ...DEFAULT_SETTINGS };
+  const result = readJSON(SETTINGS_KEY);
+
+  if (!result.ok) return { value: defaults, corrupted: true };
+  if (!result.found) return { value: defaults, corrupted: false };
+
+  if (typeof result.data !== "object" || result.data === null) {
+    return { value: defaults, corrupted: true };
+  }
+
+  const { values, errors } = validateSettings(result.data);
+  if (errors.length > 0) return { value: defaults, corrupted: true };
+
+  return { value: values, corrupted: false };
+}
+
+function isValidSession(s) {
+  return (
+    s !== null &&
+    typeof s === "object" &&
+    typeof s.date === "string" &&
+    typeof s.task === "string" &&
+    Number.isFinite(s.minutes) &&
+    Number.isFinite(s.distractions) &&
+    Number.isFinite(s.focus)
+  );
+}
+
+function loadSessions() {
+  const result = readJSON(SESSIONS_KEY);
+  if (!result.found || !Array.isArray(result.data)) return [];
+  return result.data.filter(isValidSession);
+}
+
+function saveSession(session) {
+  const list = loadSessions();
+  list.push(session);
+  return writeJSON(SESSIONS_KEY, list);
+}
+
+function todayString() {
+  const d = new Date();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${d.getFullYear()}-${month}-${day}`;
+}
+
+const loaded = loadSettings();
+let settings = loaded.value;
+
 let mode = "work";
 let remainingMs = durationMs(mode);
 let endTime = 0;
 let intervalId = null;
 let completedInCycle = 0;
 let audioCtx = null;
+
+let distractions = 0;
+let awayMs = 0;
+let hiddenAt = 0;
 
 function durationMs(m) {
   return settings[m] * 60 * 1000;
@@ -110,11 +226,55 @@ function notify(text) {
   }
 }
 
+function resetTracking() {
+  distractions = 0;
+  awayMs = 0;
+  hiddenAt = 0;
+}
+
+function handleVisibility() {
+  if (mode !== "work" || !isRunning()) return;
+
+  if (document.hidden) {
+    if (hiddenAt === 0) {
+      hiddenAt = Date.now();
+      distractions++;
+    }
+  } else if (hiddenAt !== 0) {
+    awayMs += Date.now() - hiddenAt;
+    hiddenAt = 0;
+  }
+}
+
+function recordSession() {
+  if (hiddenAt !== 0) {
+    awayMs += Math.max(0, Math.min(Date.now(), endTime) - hiddenAt);
+    hiddenAt = 0;
+  }
+
+  const workMs = settings.work * 60 * 1000;
+  const focus = Math.max(0, Math.min(100, Math.round((1 - awayMs / workMs) * 100)));
+  const task = taskInput.value.trim() || "Без задачи";
+
+  const saved = saveSession({
+    date: todayString(),
+    task,
+    minutes: settings.work,
+    distractions,
+    focus,
+  });
+
+  let text = `Фокус ${focus}%, отвлечений ${distractions}`;
+  if (!saved) text += ". Сессию не удалось сохранить";
+  resultEl.textContent = text;
+}
+
 function finish() {
   let nextMode;
   let message;
 
   if (mode === "work") {
+    recordSession();
     completedInCycle++;
     nextMode = completedInCycle >= settings.cycles ? "long" : "short";
     message = nextMode === "long"
@@ -149,6 +309,7 @@ function start() {
   if (isRunning() || remainingMs <= 0) return;
   getAudioCtx();
   requestNotificationPermission();
+  if (mode === "work") resultEl.textContent = "";
   endTime = Date.now() + remainingMs;
   intervalId = setInterval(tick, 250);
   render();
@@ -168,6 +329,7 @@ function pause() {
 
 function reset() {
   stop();
+  resetTracking();
   remainingMs = durationMs(mode);
   render();
 }
@@ -179,41 +341,6 @@ function setMode(newMode) {
     btn.setAttribute("aria-pressed", String(btn.dataset.mode === mode));
   });
   reset();
-}
-
-function validateSettings(raw) {
-  const values = {};
-  const errors = [];
-  const invalidKeys = [];
-
-  for (const key of Object.keys(LIMITS)) {
-    const { min, max, label } = LIMITS[key];
-    const text = String(raw[key]).trim();
-
-    if (text === "") {
-      errors.push(`${label}: поле пустое или введено не число`);
-      invalidKeys.push(key);
-      continue;
-    }
-
-    const num = Number(text);
-
-    if (!Number.isInteger(num)) {
-      errors.push(`${label}: введи целое число`);
-      invalidKeys.push(key);
-      continue;
-    }
-
-    if (num < min || num > max) {
-      errors.push(`${label}: число от ${min} до ${max}`);
-      invalidKeys.push(key);
-      continue;
-    }
-
-    values[key] = num;
-  }
-
-  return { values, errors, invalidKeys };
 }
 
 function fillSettingsInputs() {
@@ -249,15 +376,25 @@ function saveSettings() {
     completedInCycle = 0;
   }
   reset();
-  settingsMsg.textContent = "Настройки сохранены";
+
+  const saved = writeJSON(SETTINGS_KEY, settings);
+  settingsMsg.textContent = saved
+    ? "Настройки сохранены"
+    : "Настройки применены, но браузер не дал их сохранить";
 }
 
 startBtn.addEventListener("click", () => (isRunning() ? pause() : start()));
 resetBtn.addEventListener("click", reset);
 saveSettingsBtn.addEventListener("click", saveSettings);
+document.addEventListener("visibilitychange", handleVisibility);
 modeBtns.forEach((btn) => {
   btn.addEventListener("click", () => setMode(btn.dataset.mode));
 });
 
 fillSettingsInputs();
 render();
+
+if (loaded.corrupted) {
+  settingsBox.open = true;
+  settingsMsg.textContent = "Сохранённые настройки повреждены, возвращены значения по умолчанию";
+}

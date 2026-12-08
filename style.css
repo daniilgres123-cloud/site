@@ -65,6 +65,13 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
+.counter {
+  margin: 0 0 1.5rem;
+  font-size: 1rem;
+  opacity: 0.85;
+  font-variant-numeric: tabular-nums;
+}
+
 .controls {
   display: flex;
   justify-content: center;
@@ -96,14 +103,105 @@ button:focus-visible {
   outline-offset: 3px;
 }
 
-.counter {
-  margin: 0 0 1.5rem;
-  font-size: 1rem;
+.task {
+  display: block;
+  margin-top: 1.5rem;
+}
+
+.task__label {
+  display: block;
+  margin-bottom: 0.4rem;
+  font-size: 0.95rem;
   opacity: 0.85;
-  font-variant-numeric: tabular-nums;
+}
+
+.task input {
+  width: min(100%, 20rem);
+  padding: 0.6rem 0.8rem;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  background: var(--soft);
+  color: inherit;
+  font: inherit;
+  text-align: center;
+}
+
+.task input::placeholder {
+  color: inherit;
+  opacity: 0.6;
+}
+
+.task input:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+}
+
+.result {
+  margin: 1.25rem 0 0;
+  min-height: 1.4rem;
+  font-weight: 600;
+}
+
+.settings {
+  margin-top: 2rem;
+  text-align: left;
+}
+
+.settings summary {
+  width: fit-content;
+  margin: 0 auto;
+  padding: 0.5rem 0.9rem;
+  border-radius: 999px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.settings summary::-webkit-details-marker { display: none; }
+.settings summary:hover { background: var(--soft); }
+
+.settings[open] summary { background: var(--soft-hover); font-weight: 600; }
+
+.settings__grid {
+  display: grid;
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
+.settings__field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.settings__field input {
+  width: 5.5rem;
+  padding: 0.5rem 0.6rem;
+  border: 2px solid transparent;
+  border-radius: 8px;
+  background: var(--soft);
+  color: inherit;
+  font: inherit;
+  text-align: center;
+}
+
+.settings__field input[aria-invalid="true"] {
+  border-color: var(--text);
+}
+
+.settings > .btn {
+  display: block;
+  margin: 0 auto;
+}
+
+.settings__msg {
+  margin: 0.75rem 0 0;
+  min-height: 1.2rem;
+  text-align: center;
+  font-size: 0.95rem;
+  white-space: pre-line;
 }
 
 @media (prefers-reduced-motion: reduce) {
   body { transition: none; }
 }
-
