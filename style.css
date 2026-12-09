@@ -202,6 +202,112 @@ button:focus-visible {
   white-space: pre-line;
 }
 
+.garden {
+  margin-top: 2rem;
+  text-align: left;
+}
+
+.garden__title {
+  margin: 0 0 0.75rem;
+  font-size: 1rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.garden__rows {
+  display: grid;
+  gap: 0.35rem;
+}
+
+.garden__row {
+  display: grid;
+  grid-template-columns: 4.5rem 1fr;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 10px;
+  background: var(--soft);
+}
+
+.garden__day {
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.garden__plants {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem;
+  font-size: 1.25rem;
+  line-height: 1.4;
+}
+
+.garden__plants--empty {
+  font-size: 1rem;
+  opacity: 0.5;
+}
+
+.garden__legend {
+  margin: 0.75rem 0 0;
+  text-align: center;
+  font-size: 0.9rem;
+  opacity: 0.85;
+}
+
+.stats {
+  margin-top: 1rem;
+  text-align: left;
+}
+
+.stats__today {
+  margin: 0 0 1rem;
+  text-align: center;
+  font-weight: 600;
+}
+
+.chart {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  align-items: end;
+  gap: 0.5rem;
+}
+
+.chart__col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart__bar {
+  width: 100%;
+  min-height: 2px;
+  border-radius: 6px 6px 0 0;
+  background: var(--text);
+}
+
+.stats__subtitle {
+  margin: 1.5rem 0 0.5rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.tasks {
+  margin: 0 0 1.5rem;
+  padding-left: 1.25rem;
+}
+
+.tasks li {
+  margin-bottom: 0.25rem;
+}
+
+.stats .btn {
+  display: block;
+  margin: 0 auto;
+}
+
 @media (prefers-reduced-motion: reduce) {
   body { transition: none; }
 }

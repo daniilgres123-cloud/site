@@ -19,9 +19,16 @@ const resetBtn = document.getElementById("resetBtn");
 const modeBtns = document.querySelectorAll(".modes__btn");
 const taskInput = document.getElementById("taskInput");
 const resultEl = document.getElementById("result");
+const gardenEl = document.getElementById("garden");
 const settingsBox = document.getElementById("settingsBox");
 const saveSettingsBtn = document.getElementById("saveSettingsBtn");
 const settingsMsg = document.getElementById("settingsMsg");
+const statsBox = document.getElementById("statsBox");
+const statsToday = document.getElementById("statsToday");
+const chartEl = document.getElementById("chart");
+const tasksTitle = document.getElementById("tasksTitle");
+const taskList = document.getElementById("taskList");
+const clearBtn = document.getElementById("clearBtn");
 
 const settingsInputs = {
   work: document.getElementById("setWork"),
@@ -47,6 +54,16 @@ function writeJSON(key, data) {
     return true;
   } catch (err) {
     console.warn(`Не удалось сохранить ${key}:`, err);
+    return false;
+  }
+}
+
+function removeKey(key) {
+  try {
+    localStorage.removeItem(key);
+    return true;
+  } catch (err) {
+    console.warn(`Не удалось удалить ${key}:`, err);
     return false;
   }
 }
@@ -127,11 +144,149 @@ function saveSession(session) {
   return writeJSON(SESSIONS_KEY, list);
 }
 
-function todayString() {
-  const d = new Date();
+function dateToString(d) {
   const month = String(d.getMonth() + 1).padStart(2, "0");
   const day = String(d.getDate()).padStart(2, "0");
   return `${d.getFullYear()}-${month}-${day}`;
+}
+
+function todayString() {
+  return dateToString(new Date());
+}
+
+function lastDays(n) {
+  const days = [];
+  for (let i = n - 1; i >= 0; i--) {
+    const d = new Date();
+    d.setDate(d.getDate() - i);
+    days.push({
+      key: dateToString(d),
+      label: d.toLocaleDateString("ru-RU", { weekday: "short" }),
+      num: d.getDate(),
+    });
+  }
+  return days;
+}
+
+function plural(n, one, few, many) {
+  const m10 = n % 10;
+  const m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return one;
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
+  return many;
+}
+
+function groupByDate(sessions) {
+  const byDate = {};
+  for (const s of sessions) {
+    if (!byDate[s.date]) byDate[s.date] = [];
+    byDate[s.date].push(s);
+  }
+  return byDate;
+}
+
+function renderGarden(byDate) {
+  gardenEl.replaceChildren();
+
+  for (const day of lastDays(7)) {
+    const row = document.createElement("div");
+    row.className = "garden__row";
+
+    const name = document.createElement("span");
+    name.className = "garden__day";
+    name.textContent = `${day.label} ${day.num}`;
+
+    const plants = document.createElement("span");
+    plants.className = "garden__plants";
+
+    const list = byDate[day.key] || [];
+    if (list.length === 0) {
+      plants.textContent = "—";
+      plants.classList.add("garden__plants--empty");
+    } else {
+      for (const s of list) {
+        const plant = document.createElement("span");
+        plant.textContent = s.distractions === 0 ? "🍅" : "🥀";
+        plant.title = `${s.task}: фокус ${s.focus}%, отвлечений ${s.distractions}`;
+        plants.append(plant);
+      }
+    }
+
+    row.append(name, plants);
+    gardenEl.append(row);
+  }
+}
+
+function renderStats(sessions, byDate) {
+  chartEl.replaceChildren();
+  taskList.replaceChildren();
+
+  if (sessions.length === 0) {
+    statsToday.textContent = "Пока нет завершённых помидоров. Закончи рабочий интервал, и здесь появится статистика.";
+    tasksTitle.hidden = true;
+    return;
+  }
+
+  tasksTitle.hidden = false;
+
+  const todayList = byDate[todayString()] || [];
+  const todayMinutes = Math.round(todayList.reduce((sum, s) => sum + s.minutes, 0));
+  const count = todayList.length;
+  statsToday.textContent =
+    `Сегодня: ${count} ${plural(count, "помидор", "помидора", "помидоров")} (${todayMinutes} мин)`;
+
+  const days = lastDays(7);
+  const counts = days.map((day) => (byDate[day.key] || []).length);
+  const max = Math.max(1, ...counts);
+
+  days.forEach((day, i) => {
+    const col = document.createElement("div");
+    col.className = "chart__col";
+
+    const value = document.createElement("span");
+    value.textContent = counts[i];
+
+    const bar = document.createElement("div");
+    bar.className = "chart__bar";
+    bar.style.height = `${Math.round((counts[i] / max) * 100)}px`;
+
+    const label = document.createElement("span");
+    label.textContent = day.label;
+
+    col.append(value, bar, label);
+    chartEl.append(col);
+  });
+
+  const byTask = new Map();
+  for (const s of sessions) {
+    byTask.set(s.task, (byTask.get(s.task) || 0) + 1);
+  }
+
+  const top = [...byTask.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+  for (const [task, n] of top) {
+    const li = document.createElement("li");
+    li.textContent = `${task}: ${n}`;
+    taskList.append(li);
+  }
+}
+
+function renderAll() {
+  const sessions = loadSessions();
+  const byDate = groupByDate(sessions);
+  renderGarden(byDate);
+  renderStats(sessions, byDate);
+}
+
+function clearHistory() {
+  const ok = window.confirm("Удалить всю историю помидоров? Это действие нельзя отменить.");
+  if (!ok) return;
+
+  if (removeKey(SESSIONS_KEY)) {
+    resultEl.textContent = "";
+    renderAll();
+  } else {
+    resultEl.textContent = "Не удалось очистить историю";
+  }
 }
 
 const loaded = loadSettings();
@@ -267,6 +422,7 @@ function recordSession() {
   let text = `Фокус ${focus}%, отвлечений ${distractions}`;
   if (!saved) text += ". Сессию не удалось сохранить";
   resultEl.textContent = text;
+  renderAll();
 }
 
 function finish() {
@@ -386,6 +542,10 @@ function saveSettings() {
 startBtn.addEventListener("click", () => (isRunning() ? pause() : start()));
 resetBtn.addEventListener("click", reset);
 saveSettingsBtn.addEventListener("click", saveSettings);
+clearBtn.addEventListener("click", clearHistory);
+statsBox.addEventListener("toggle", () => {
+  if (statsBox.open) renderAll();
+});
 document.addEventListener("visibilitychange", handleVisibility);
 modeBtns.forEach((btn) => {
   btn.addEventListener("click", () => setMode(btn.dataset.mode));
@@ -393,6 +553,7 @@ modeBtns.forEach((btn) => {
 
 fillSettingsInputs();
 render();
+renderAll();
 
 if (loaded.corrupted) {
   settingsBox.open = true;
