@@ -11,6 +11,10 @@ const LIMITS = {
 
 const SETTINGS_KEY = "pomodoro:settings";
 const SESSIONS_KEY = "pomodoro:sessions";
+const SOUND_KEY = "pomodoro:sound";
+const SOUND_TYPES = ["off", "rain", "wind", "white"];
+const DEFAULT_SOUND = { type: "off", volume: 50 };
+const SOUND_LEVELS = { rain: 0.6, wind: 1.6, white: 0.3 };
 
 const timerEl = document.getElementById("timer");
 const counterEl = document.getElementById("counter");
@@ -20,6 +24,7 @@ const modeBtns = document.querySelectorAll(".modes__btn");
 const taskInput = document.getElementById("taskInput");
 const resultEl = document.getElementById("result");
 const gardenEl = document.getElementById("garden");
+const gardenHint = document.getElementById("gardenHint");
 const settingsBox = document.getElementById("settingsBox");
 const saveSettingsBtn = document.getElementById("saveSettingsBtn");
 const settingsMsg = document.getElementById("settingsMsg");
@@ -29,6 +34,8 @@ const chartEl = document.getElementById("chart");
 const tasksTitle = document.getElementById("tasksTitle");
 const taskList = document.getElementById("taskList");
 const clearBtn = document.getElementById("clearBtn");
+const soundBtns = document.querySelectorAll(".sound__btn");
+const volumeInput = document.getElementById("soundVolume");
 
 const settingsInputs = {
   work: document.getElementById("setWork"),
@@ -275,6 +282,7 @@ function renderAll() {
   const byDate = groupByDate(sessions);
   renderGarden(byDate);
   renderStats(sessions, byDate);
+  gardenHint.hidden = sessions.length > 0;
 }
 
 function clearHistory() {
@@ -291,6 +299,21 @@ function clearHistory() {
 
 const loaded = loadSettings();
 let settings = loaded.value;
+
+function loadSoundPrefs() {
+  const result = readJSON(SOUND_KEY);
+  if (!result.found || result.data === null || typeof result.data !== "object") {
+    return { ...DEFAULT_SOUND };
+  }
+
+  const { type, volume } = result.data;
+  if (!SOUND_TYPES.includes(type)) return { ...DEFAULT_SOUND };
+  if (!Number.isInteger(volume) || volume < 0 || volume > 100) return { ...DEFAULT_SOUND };
+
+  return { type, volume };
+}
+
+let soundPrefs = loadSoundPrefs();
 
 let mode = "work";
 let remainingMs = durationMs(mode);
@@ -381,6 +404,140 @@ function notify(text) {
   }
 }
 
+let ambient = null;
+
+function createNoiseBuffer(ctx, kind) {
+  const length = ctx.sampleRate * 4;
+  const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  let last = 0;
+
+  for (let i = 0; i < length; i++) {
+    const white = Math.random() * 2 - 1;
+    if (kind === "brown") {
+      last = (last + 0.02 * white) / 1.02;
+      data[i] = last * 3.5;
+    } else {
+      data[i] = white;
+    }
+  }
+
+  return buffer;
+}
+
+function buildAmbient(ctx, type) {
+  const master = ctx.createGain();
+  master.gain.value = 0;
+  master.connect(ctx.destination);
+
+  const src = ctx.createBufferSource();
+  src.buffer = createNoiseBuffer(ctx, type === "wind" ? "brown" : "white");
+  src.loop = true;
+
+  const sound = { type, master, src, lfo: null };
+
+  if (type === "rain") {
+    const high = ctx.createBiquadFilter();
+    high.type = "highpass";
+    high.frequency.value = 700;
+    const low = ctx.createBiquadFilter();
+    low.type = "lowpass";
+    low.frequency.value = 7000;
+    src.connect(high);
+    high.connect(low);
+    low.connect(master);
+  } else if (type === "wind") {
+    const band = ctx.createBiquadFilter();
+    band.type = "bandpass";
+    band.frequency.value = 450;
+    band.Q.value = 0.9;
+    const lfo = ctx.createOscillator();
+    lfo.type = "sine";
+    lfo.frequency.value = 0.1;
+    const depth = ctx.createGain();
+    depth.gain.value = 300;
+    lfo.connect(depth);
+    depth.connect(band.frequency);
+    src.connect(band);
+    band.connect(master);
+    lfo.start();
+    sound.lfo = lfo;
+  } else {
+    src.connect(master);
+  }
+
+  src.start();
+  return sound;
+}
+
+function applyAmbientVolume() {
+  if (!ambient || !audioCtx) return;
+  const target = (soundPrefs.volume / 100) * SOUND_LEVELS[ambient.type];
+  ambient.master.gain.setTargetAtTime(target, audioCtx.currentTime, 0.2);
+}
+
+function startAmbient() {
+  if (ambient) return;
+
+  try {
+    const ctx = getAudioCtx();
+    if (!ctx) return;
+    if (ctx.state === "suspended") ctx.resume();
+    ambient = buildAmbient(ctx, soundPrefs.type);
+    applyAmbientVolume();
+  } catch (err) {
+    console.warn("Не удалось включить фоновый звук:", err);
+    ambient = null;
+  }
+}
+
+function stopAmbient() {
+  if (!ambient) return;
+
+  const old = ambient;
+  ambient = null;
+
+  try {
+    old.master.gain.setTargetAtTime(0, audioCtx.currentTime, 0.1);
+  } catch (err) {
+    console.warn("Не удалось приглушить звук:", err);
+  }
+
+  setTimeout(() => {
+    try {
+      old.src.stop();
+      if (old.lfo) old.lfo.stop();
+      old.master.disconnect();
+    } catch (err) {
+      console.warn("Не удалось остановить звук:", err);
+    }
+  }, 600);
+}
+
+function syncAmbient() {
+  const wanted = isRunning() && mode === "work" && soundPrefs.type !== "off";
+
+  if (!wanted) {
+    stopAmbient();
+    return;
+  }
+
+  if (ambient && ambient.type !== soundPrefs.type) stopAmbient();
+  startAmbient();
+}
+
+function renderSoundUI() {
+  const supported = Boolean(window.AudioContext || window.webkitAudioContext);
+
+  soundBtns.forEach((btn) => {
+    btn.setAttribute("aria-pressed", String(btn.dataset.sound === soundPrefs.type));
+    btn.disabled = !supported;
+  });
+
+  volumeInput.value = soundPrefs.volume;
+  volumeInput.disabled = !supported || soundPrefs.type === "off";
+}
+
 function resetTracking() {
   distractions = 0;
   awayMs = 0;
@@ -468,12 +625,14 @@ function start() {
   if (mode === "work") resultEl.textContent = "";
   endTime = Date.now() + remainingMs;
   intervalId = setInterval(tick, 250);
+  syncAmbient();
   render();
 }
 
 function stop() {
   clearInterval(intervalId);
   intervalId = null;
+  syncAmbient();
 }
 
 function pause() {
@@ -546,12 +705,28 @@ clearBtn.addEventListener("click", clearHistory);
 statsBox.addEventListener("toggle", () => {
   if (statsBox.open) renderAll();
 });
+soundBtns.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    soundPrefs.type = btn.dataset.sound;
+    writeJSON(SOUND_KEY, soundPrefs);
+    renderSoundUI();
+    syncAmbient();
+  });
+});
+volumeInput.addEventListener("input", () => {
+  soundPrefs.volume = Number(volumeInput.value);
+  applyAmbientVolume();
+});
+volumeInput.addEventListener("change", () => {
+  writeJSON(SOUND_KEY, soundPrefs);
+});
 document.addEventListener("visibilitychange", handleVisibility);
 modeBtns.forEach((btn) => {
   btn.addEventListener("click", () => setMode(btn.dataset.mode));
 });
 
 fillSettingsInputs();
+renderSoundUI();
 render();
 renderAll();
 

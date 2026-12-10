@@ -30,11 +30,27 @@
       <button class="btn" id="resetBtn">Сброс</button>
     </div>
 
+    <section class="sound" aria-labelledby="soundTitle">
+      <h2 class="sound__title" id="soundTitle">Фоновый звук</h2>
+      <div class="sound__options">
+        <button class="sound__btn" data-sound="off" aria-pressed="true">Выкл</button>
+        <button class="sound__btn" data-sound="rain" aria-pressed="false">Дождь</button>
+        <button class="sound__btn" data-sound="wind" aria-pressed="false">Ветер</button>
+        <button class="sound__btn" data-sound="white" aria-pressed="false">Белый шум</button>
+      </div>
+      <label class="sound__volume">
+        <span>Громкость</span>
+        <input type="range" id="soundVolume" min="0" max="100" step="5" value="50">
+      </label>
+      <p class="sound__hint">Звук играет, пока идёт рабочий интервал.</p>
+    </section>
+
     <p class="result" id="result" role="status"></p>
 
     <section class="garden" aria-labelledby="gardenTitle">
       <h2 class="garden__title" id="gardenTitle">Сад за 7 дней</h2>
       <div class="garden__rows" id="garden"></div>
+      <p class="garden__hint" id="gardenHint" hidden>Сад пока пустой. Закончи рабочий интервал, и здесь вырастет первый помидор.</p>
       <p class="garden__legend">🍅 без отвлечений, 🥀 с отвлечениями</p>
     </section>
 

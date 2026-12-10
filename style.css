@@ -11,7 +11,7 @@ body[data-mode="long"]  { --bg: #2d5a8a; }
 
 * { box-sizing: border-box; }
 
-html, body { height: 100%; }
+html { height: 100%; }
 
 body {
   margin: 0;
@@ -21,6 +21,8 @@ body {
   color: var(--text);
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   transition: background-color 0.4s ease;
+  min-height: 100%;
+  padding: 1.5rem 0;
 }
 
 .app {
@@ -247,6 +249,13 @@ button:focus-visible {
   opacity: 0.5;
 }
 
+.garden__hint {
+  margin: 0.75rem 0 0;
+  text-align: center;
+  font-size: 0.95rem;
+  opacity: 0.85;
+}
+
 .garden__legend {
   margin: 0.75rem 0 0;
   text-align: center;
@@ -306,6 +315,105 @@ button:focus-visible {
 .stats .btn {
   display: block;
   margin: 0 auto;
+}
+
+.tasks li,
+.garden__plants {
+  overflow-wrap: anywhere;
+}
+
+.sound {
+  margin-top: 1.5rem;
+}
+
+.sound__title {
+  margin: 0 0 0.5rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  opacity: 0.85;
+}
+
+.sound__options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.sound__btn {
+  padding: 0.45rem 0.9rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.95rem;
+  cursor: pointer;
+}
+
+.sound__btn:hover { background: var(--soft); }
+.sound__btn[aria-pressed="true"] { background: var(--soft-hover); font-weight: 600; }
+.sound__btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.sound__volume {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+  font-size: 0.95rem;
+}
+
+.sound__volume input {
+  width: min(60%, 12rem);
+  accent-color: var(--text);
+}
+
+.sound__volume input:disabled { opacity: 0.5; }
+
+.sound__hint {
+  margin: 0.5rem 0 0;
+  font-size: 0.85rem;
+  opacity: 0.75;
+}
+
+@media (max-width: 480px) {
+  .app__title {
+    margin-bottom: 1rem;
+  }
+
+  .modes__btn {
+    padding: 0.45rem 0.7rem;
+    font-size: 0.9rem;
+  }
+
+  .btn {
+    min-width: 6rem;
+    padding: 0.8rem 1.1rem;
+  }
+
+  .garden__row {
+    grid-template-columns: 3.5rem 1fr;
+    gap: 0.5rem;
+    padding: 0.35rem 0.6rem;
+  }
+
+  .garden__plants {
+    font-size: 1.1rem;
+  }
+
+  .chart {
+    gap: 0.3rem;
+  }
+
+  .settings__field {
+    gap: 0.6rem;
+    font-size: 0.95rem;
+  }
+
+  .settings__field input {
+    width: 4.5rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
